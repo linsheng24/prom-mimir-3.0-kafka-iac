@@ -1,0 +1,50 @@
+version: '3'
+
+tasks:
+  kubeconfig:
+    desc: Merge LKE kubeconfig into ~/.kube/config
+    cmds:
+      - export KUBECONFIG=./kubeconfig.yaml:$HOME/.kube/config && kubectl config view --flatten > ~/.kube/config
+      - 'kubectl config use-context lke$(terraform output -raw cluster_id)-ctx'
+
+  open-grafana:
+    desc: Port forward Grafana to localhost:3000 and open in browser
+    cmds:
+      - kubectl port-forward svc/grafana 3000:80 -n monitoring &
+      - sleep 2
+      - open http://localhost:3000
+
+  open-prometheus-targets:
+    desc: Port forward Prometheus and open /targets page in browser
+    cmds:
+      - kubectl port-forward svc/prometheus-server 9090:80 -n monitoring &
+      - sleep 2
+      - open http://localhost:9090/targets
+
+  kafka-topics:
+    desc: List all Kafka topics
+    cmds:
+      - kubectl exec -n monitoring kafka-0 -- /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
+
+  kafka-status:
+    desc: Show Mimir ingester consumer group lag and offset
+    cmds:
+      - kubectl exec -n monitoring kafka-0 -- /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group mimir-ingester-0
+
+  kafka-offsets:
+    desc: Show latest offset of mimir-ingest topic
+    cmds:
+      - kubectl exec -n monitoring kafka-0 -- /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic mimir-ingest
+
+  verify-ingest-storage:
+    desc: Confirm Mimir distributor is using ingest storage path (should be 1)
+    cmds:
+      - kubectl port-forward -n monitoring svc/mimir-distributor 8080:8080 &
+      - sleep 2
+      - curl -s http://localhost:8080/metrics | grep cortex_distributor_ingest_storage_enabled
+      - kill %1
+
+  restart-ingester:
+    desc: Restart Mimir ingester (required after Kafka long downtime)
+    cmds:
+      - kubectl delete pod mimir-ingester-0 -n monitoring

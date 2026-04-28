@@ -1,0 +1,5 @@
+linode_token           = "your-linode-token"
+aws_access_key         = "your-aws-access-key"
+aws_secret_key         = "your-aws-secret-key"
+grafana_admin_password = "your-grafana-password"
+s3_region              = "ap-northeast-1"
